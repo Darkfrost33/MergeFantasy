@@ -9,3 +9,11 @@ test('订单等级必须吻合，被困的不算，交付只扣所需',()=>{cons
 test('未攻克敌塔不能开新战线',()=>{const g=new Game();g.coins=9999;a.ok(g.build()&&g.build());a.ok(g.blocked&&!g.build());g.cleared=1;a.ok(g.build());a.equal(g.region,1);a.ok(g.orders.some(o=>o.needs.some(([t])=>t===1)))});
 test('每个兵种的建设都送够一座工坊的零件',()=>{for(const p of PROJECTS)if(p.troop!==undefined)a.ok(p.gift.filter(x=>x.id===p.troop&&x.kind==='part').reduce((n,x)=>n+x.tier,0)>=4)});
 test('恢复不超上限，存档可还原',()=>{const g=new Game();g.energy=98;g.tick(1000);a.equal(g.energy,100);const h=Game.load(JSON.parse(JSON.stringify(g.save())));h.tap(24);g.tap(24);a.deepEqual(h.save(),g.save())});
+
+const drive=(g,o)=>{o.needs.forEach(([t,k])=>{g.cells[g.cells.indexOf(null)]=P(g,'unit',t,k)});return g.deliver(g.orders.indexOf(o))};
+const clear=g=>g.cells.forEach((c,i)=>{if(c?.kind==='unit')g.cells[i]=null});
+test('一直操作就不会反扑；停手 30 秒才来',()=>{const g=new Game();clear(g);drive(g,g.orders[0]);drive(g,g.orders[1]);drive(g,g.orders[2]);for(let i=0;i<50;i++){g.act();g.tick(29)}a.equal(g.siege,null);a.equal(g.step,3);g.act();g.tick(30);a.ok(g.siege);a.equal(g.step,2);g.tick(300);a.equal(g.step,0)});
+test('三张防守订单夺回全部阵地，原订单归还',()=>{const g=new Game();clear(g);for(let i=0;i<3;i++)drive(g,g.orders[0]);const old=g.orders.slice(0,3).filter(o=>o.kind!=='elite').map(o=>o.id);g.tick(60);a.equal(g.step,0);for(let i=0;i<3;i++){a.ok(g.siege);drive(g,g.orders.find(o=>o?.kind==='defend'))}a.equal(g.siege,null);a.equal(g.step,3);a.ok(old.every(id=>g.orders.some(o=>o?.id===id)));a.ok(g.orders.slice(0,3).every(o=>o&&o.kind!=='defend'))});
+test('精锐订单直接逆转并多推两步',()=>{const g=new Game();clear(g);drive(g,g.orders[0]);drive(g,g.orders[1]);g.tick(90);const e=g.orders.find(o=>o?.kind==='elite');a.ok(e);drive(g,e);a.equal(g.siege,null);a.equal(g.step,4);a.ok(g.gifts.length>0)});
+test('主线单独占一格，被推回时锁住',()=>{const g=new Game();clear(g);while(!g.orders[4])drive(g,g.orders[0]);a.equal(g.orders[4].kind,'main');a.ok(g.mainOpen);g.tick(31);a.ok(!g.mainOpen);g.orders[4].needs.forEach(([t,k])=>{g.cells[g.cells.indexOf(null)]=P(g,'unit',t,k)});a.ok(!g.deliver(4))});
+test('反扑中存档再读，照样能守住',()=>{let g=new Game();clear(g);drive(g,g.orders[0]);drive(g,g.orders[1]);g.tick(45);g=Game.load(JSON.parse(JSON.stringify(g.save())));for(let i=0;i<3;i++)a.ok(drive(g,g.orders.find(o=>o?.kind==='defend')));a.equal(g.siege,null)});

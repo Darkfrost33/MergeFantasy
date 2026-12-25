@@ -6,8 +6,8 @@ function play(seed,log){
  for(let n=0;n<20000&&!g.done;n++){
   min=Math.min(min,g.free());
   if(g.canBuild()){g.build();tick(4);marks.push(PROJECTS[g.built-1].name+' '+(t/60).toFixed(1)+'分 点'+g.taps+' 体力'+g.energy);continue}
-  const boss=g.orders.find(o=>o?.boss),focus=g.orders.filter(o=>o&&(!boss||o.boss));
-  let s=[0,1,2].find(i=>g.ready(i)&&(!boss||g.orders[i].boss));if(s!==undefined){const b=g.orders[s].boss;g.deliver(s);tick(2.5);if(b)marks.push('  攻克'+REGIONS[g.cleared-1].name+' '+(t/60).toFixed(1)+'分 点'+g.taps+' 体力'+g.energy);continue}
+  g.act();const boss=g.mainOpen&&g.orders[4],focus=boss?[boss]:g.orders.slice(0,4).filter(Boolean);
+  let s=[4,0,1,2,3].find(i=>g.ready(i)&&(!boss||i===4));if(s!==undefined){const b=s===4;g.deliver(s);tick(2.5);if(b)marks.push('  攻克'+REGIONS[g.cleared-1].name+' '+(t/60).toFixed(1)+'分 点'+g.taps+' 体力'+g.energy);continue}
   if(g.gifts.length&&g.free()>1){g.openGift();tick(1);continue}
   // 需求清单，已有的先扣除
   const need={};for(const o of focus)for(const [a,k] of o.needs)need[a+'-'+k]=(need[a+'-'+k]||0)+1;

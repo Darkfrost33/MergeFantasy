@@ -2,6 +2,8 @@
 (root=>{
 'use strict';
 const W=7,H=7,SIZE=W*H,CAP=100,REGEN=15,BOSS_ENERGY=20;
+// 反扑：停手或离开 IDLE 秒后开始，每 PUSH 秒丢一步阵地；守住 HOLD 张防守订单即可夺回
+const IDLE=30,PUSH=3,HOLD=3,MAIN=4;
 const MAX={unit:5,part:2,shop:3,potion:3};
 const POTION=[0,5,12,28],CHANCE=[0,0,.3,.55],SELL=[0,0,1,2,5,12];
 // 锁：0 可用，1 被藤蔓困住（拖同款上去救出），2 迷雾（在旁边合成一次驱散）
@@ -30,7 +32,7 @@ const REGIONS=[
 const part=(id,tier=1)=>({kind:'part',id,tier}),pot=t=>({kind:'potion',id:0,tier:t});
 // clear：需先攻克第几条战线；open：建成后开辟的战线；troop：解锁兵种
 const PROJECTS=[
- {name:'搭建前线营地',icon:['castle',0,1],cost:20,clear:0,slot:3,energy:10,gift:[],text:'同时迎战 3 路敌军'},
+ {name:'搭建前线营地',icon:['castle',0,1],cost:20,clear:0,slot:4,energy:10,gift:[],text:'多接一张战线订单'},
  {name:'修复箭塔',icon:['tower',0,1],cost:30,clear:0,tower:1,energy:10,gift:[part(S),part(S),pot(1)],text:'前线立起箭塔，送盾卫工坊零件'},
  {name:'弓手营地',icon:['factory',B,1],cost:45,clear:1,open:1,troop:B,energy:15,gift:[part(B),part(B),part(B),part(B)],text:'开辟碎石古道，开始招募弓手'},
  {name:'扩建盾卫营',icon:['factory',S,2],cost:65,clear:1,energy:10,gift:[part(S,2),pot(1)],text:'送盾卫工坊零件，可合成 2 级工坊'},
@@ -39,13 +41,15 @@ const PROJECTS=[
  {name:'影刃据点',icon:['factory',K,1],cost:135,clear:3,open:3,troop:K,energy:15,gift:[part(K,2),part(K),part(K)],text:'开辟暗影隘口，开始招募刺客'},
  {name:'幼龙巢穴',icon:['factory',D,1],cost:180,clear:4,open:4,troop:D,energy:15,gift:[part(D,2),part(D),part(D)],text:'开辟赤焰王城，开始驯养幼龙'}
 ];
+// 防守订单：量小、要得急，按已解锁兵种挑
+const DEFEND=[[[S,2]],[[S,1],[S,1]],[[S,2],[S,1]],[[S,3]],[[B,2],[S,1]],[[S,2],[B,1]],[[P,2]],[[S,2],[P,1]],[[K,2]],[[S,2],[K,1]],[[D,2]],[[D,1],[S,2]]];
 const worth=needs=>needs.reduce((n,[t,k])=>n+2**(k-1),0);
 const same=(a,b)=>a&&b&&a.kind===b.kind&&a.id===b.id&&a.tier===b.tier;
 
 class Game{
  constructor(seed=5927){
-  Object.assign(this,{seed:seed>>>0,energy:CAP,coins:0,region:0,step:0,cleared:0,built:0,slots:2,tower:false,
-   nextId:1,regen:0,scriptAt:0,taps:0,merges:0,wins:0,done:false,gifts:[],orders:[null,null,null],events:[],troops:[S]});
+  Object.assign(this,{seed:seed>>>0,energy:CAP,coins:0,region:0,step:0,cleared:0,built:0,slots:3,tower:false,
+   nextId:1,regen:0,scriptAt:0,taps:0,merges:0,wins:0,done:false,gifts:[],orders:[null,null,null,null,null],idle:0,nextPush:0,siege:null,stash:null,eliteAt:3,events:[],troops:[S]});
   this.cells=MAP.join(' ').trim().split(/\s+/).map(code=>this._decode(code));
   for(let i=0;i<SIZE;i++)if(this.cells[i]?.lock===2&&this.near(i).some(n=>!this.cells[n]))this.cells[i].lock=1;
   this._refill();
@@ -129,40 +133,81 @@ class Game{
    if(i>=0)used.add(i);return i
   })
  }
- ready(slot){const o=this.orders[slot];return !!o&&this.match(o).every(i=>i>=0)}
- _make(needs,boss){
-  const last=needs[needs.length-1][0],pick=[[K,B,S],[D,S],[B,K],[P,B],[B,S]][last],foe=boss?[S,B,P,K,D][this.region]:pick[this.wins%pick.length===0&&this.orders.some(o=>o?.foe.type===pick[0])?1%pick.length:this.wins%pick.length];
-  const v=worth(needs);
-  return {id:this.nextId++,needs:needs.slice(),boss,coins:boss?v*2:Math.round(v*1.7)+2,
-   foe:{type:foe,tier:boss?5:Math.min(4,2+(v>5)+(v>10)),n:boss?1:Math.min(3,1+(v>3)+(v>8))}}
+ get mainOpen(){return this.cleared<=this.region&&this.step>=REGIONS[this.region].steps&&!this.siege}
+ ready(slot){const o=this.orders[slot];return !!o&&(slot!==MAIN||this.mainOpen)&&this.match(o).every(i=>i>=0)}
+ _make(needs,kind){
+  const last=needs[needs.length-1][0],v=worth(needs),pick=[[K,B,S],[D,S],[B,K],[P,B],[B,S]][last];
+  const foe=kind==='main'?[S,B,P,K,D][this.region]:pick[this.nextId%pick.length];
+  const coins=kind==='main'?v*2:kind==='elite'?Math.round(v*2.2):Math.round(v*1.7)+2;
+  return {id:this.nextId++,needs:needs.slice(),kind,coins,gift:kind==='elite'?pot(2):null,
+   foe:{type:foe,tier:kind==='main'||kind==='elite'?5:Math.min(4,2+(v>5)+(v>10)),n:kind==='main'||kind==='elite'?1:Math.min(2,1+(v>5))}}
  }
+ _fresh(list){
+  const shown=new Set(this.orders.filter(Boolean).map(x=>JSON.stringify(x.needs)));
+  const left=list.filter(x=>!shown.has(JSON.stringify(x)));
+  return left[Math.floor(this._rand()*left.length)]??list[0]
+ }
+ _elite(){
+  const t=this.troops[this.eliteTurn=((this.eliteTurn??-1)+1)%this.troops.length];
+  return this._make([[t,5]],'elite')
+ }
+ _put(i,o){this.orders[i]=o;this._emit('order',{slot:i,order:o})}
  _refill(){
+  const r=REGIONS[this.region];
   for(let i=0;i<this.slots;i++)if(!this.orders[i]){
-   const r=REGIONS[this.region],fought=this.cleared>this.region;
-   let o;
-   if(!fought&&this.step>=r.steps&&!this.orders.some(x=>x?.boss))o=this._make(r.boss,true);
-   else if(this.scriptAt<r.script.length)o=this._make(r.script[this.scriptAt++],false);
-   else{
-    const shown=new Set(this.orders.filter(Boolean).map(x=>JSON.stringify(x.needs)));
-    const list=r.pool.filter(x=>!shown.has(JSON.stringify(x)));
-    o=this._make(list[Math.floor(this._rand()*list.length)],false)
-   }
-   this.orders[i]=o;this._emit('order',{slot:i,order:o})
+   const elite=this.orders.some(o=>o?.kind==='elite');
+   if(this.siege)this._put(i,elite?this._make(this._fresh(DEFEND.filter(n=>n.every(([t])=>this.troops.includes(t)))),'defend'):this._elite());
+   else if(!elite&&this.wins>=this.eliteAt){this.eliteAt=this.wins+8;this._put(i,this._elite())}
+   else this._put(i,this._make(this.scriptAt<r.script.length?r.script[this.scriptAt++]:this._fresh(r.pool),'normal'))
   }
+  if(this.mainOpen&&!this.orders[MAIN])this._put(MAIN,this._make(r.boss,'main'))
  }
  deliver(slot){
-  const o=this.orders[slot];if(!o)return false;
-  const from=this.match(o);if(from.some(i=>i<0))return false;
+  const o=this.orders[slot];if(!this.ready(slot))return false;
+  const from=this.match(o),max=REGIONS[this.region].steps,sieged=!!this.siege;
   for(const i of from)this.cells[i]=null;
   this.coins+=o.coins;this.orders[slot]=null;this.wins++;
-  if(!o.boss)this.step=Math.min(REGIONS[this.region].steps,this.step+1);
-  this._emit('deliver',{slot,order:o,from,step:this.step});
-  if(o.boss){
+  if(o.gift)this.gifts.push({...o.gift});
+  let turned=false;
+  if(this.siege){
+   const s=this.siege;
+   if(o.kind==='elite'){this.step=Math.min(max,s.from+2);turned=true}
+   else{s.hold++;this.step=Math.max(this.step,Math.round(this.step+(s.from-this.step)/(HOLD+1-s.hold)));turned=s.hold>=HOLD}
+  }else if(o.kind!=='main')this.step=Math.min(max,this.step+(o.kind==='elite'?2:1));
+  this._emit('deliver',{slot,order:o,from,step:this.step,gift:o.gift?1:0,sieged,turned});
+  if(o.kind==='main'){
    this.cleared=this.region+1;this.energy+=BOSS_ENERGY;this.gifts.push(pot(2));
    if(this.cleared===REGIONS.length)this.done=true;
-   this._emit('cleared',{region:this.region,done:this.done})
+   this._emit('cleared',{region:this.region,done:this.done,gift:1})
   }
+  if(turned)this._relieve(o.kind==='elite');
   this._refill();return true
+ }
+ // —— 敌军反扑
+ act(){this.idle=0;this.nextPush=0}
+ get threat(){return this.wins>=2&&!this.siege&&this.idle>=IDLE-10?Math.max(0,Math.ceil(IDLE-this.idle)):null}
+ _besiege(){
+  this.siege={from:this.step,hold:0};this.stash=this.orders.slice(0,MAIN);
+  this._emit('siege');
+  for(let i=0;i<MAIN;i++)if(this.orders[i]?.kind==='elite')this.stash[i]=null;else this.orders[i]=null;
+  // 精锐订单固定留一张，它就是翻盘的机会
+  if(!this.orders.slice(0,MAIN).some(Boolean))this._put(this.slots-1,this._elite());
+  this._refill()
+ }
+ _relieve(elite){
+  const old=this.stash;this.siege=this.stash=null;this._emit('relieved',{elite,step:this.step});
+  for(let i=0;i<this.slots;i++){
+   if(this.orders[i]?.kind==='elite')continue;
+   this.orders[i]=null;if(old[i])this._put(i,old[i])
+  }
+ }
+ _idle(dt){
+  this.idle+=dt;if(this.wins<2||this.idle<IDLE)return;
+  if(!this.siege)this._besiege();
+  if(!this.nextPush)this.nextPush=IDLE;
+  const old=this.step;
+  while(this.nextPush<=this.idle){this.nextPush+=PUSH;this.step=Math.max(0,this.step-1)}
+  if(this.step!==old)this._emit('push',{step:this.step})
  }
  // —— 建设
  get project(){return PROJECTS[this.built]??null}
@@ -174,20 +219,22 @@ class Game{
   if(p.slot)this.slots=p.slot;
   if(p.tower)this.tower=true;
   if(p.troop!==undefined)this.troops.push(p.troop);
-  this._emit('built',{project:p});
+  this._emit('built',{project:p,gift:p.gift.length});
   if(p.open){
+   if(this.siege)this._relieve(false);
    this.region=p.open;this.step=0;this.scriptAt=0;
    // 新战线立刻出现新兵种订单，优先换掉一张还没凑齐的旧订单
-   let n=2;while(n>0&&this.ready(n))n--;
-   this.orders[n]=null;this._emit('region',{region:p.open})
+   let n=this.slots-1;while(n>0&&(this.ready(n)||this.orders[n]?.kind==='elite'))n--;
+   this.orders[n]=null;this.orders[MAIN]=null;this._emit('region',{region:p.open})
   }
   this._refill();return true
  }
  tick(dt){
+  this._idle(dt);
   if(this.energy>=CAP){this.regen=0;return}
   this.regen+=dt;
   while(this.regen>=REGEN&&this.energy<CAP){this.regen-=REGEN;this.energy++}
  }
 }
-root.March={BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
+root.March={IDLE,PUSH,HOLD,MAIN,BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
 })(globalThis);
