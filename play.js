@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id),I=Relics.img,{Game,REGIONS,PROJECTS,SIZE,CAP,REGEN,COST,MAX,POTION,SELL}=March;
 const TROOP=['盾卫','弓手','祭司','刺客','幼龙'],SHOP=['盾卫工坊','弓手工坊','祭司工坊','刺客工坊','幼龙工坊'];
-const KEY='starvale-orders-3';
+const KEY='starvale-orders-4';
 const art=p=>p.kind==='shop'?['factory',p.id,p.tier]:p.kind==='potion'?['potion',0,p.tier]:[p.kind,p.id,p.tier];
 const pic=(p,c='')=>I(...art(p),c+' '+p.kind+'Art t'+p.tier+(p.kind==='unit'&&p.id===4?' wide':''));
 const nameOf=p=>p.kind==='unit'?p.tier+' 级'+TROOP[p.id]:p.kind==='shop'?p.tier+' 级'+SHOP[p.id]:p.kind==='potion'?p.tier+' 级魔晶药水':SHOP[p.id]+(p.tier===1?'木料':'屋架');
@@ -172,6 +172,7 @@ function flush(){
    const c=at($('orders').children[e.slot]);pour('coins',e.order.coins,c,$('purse'),Relics.paint('coin'),7);if(e.gift)present([e.order.gift],c)
   }
   if(e.kind==='built'){present(e.project.gift,at($('build')));pour('energy',e.project.energy,mid,$('energy'),Relics.paint('crystal'),8)}
+  if(e.kind==='aid'){pour('energy',e.amount,mid,$('energy'),Relics.paint('crystal'),8);notice('王城送来补给 · 魔晶 +'+e.amount)}
   if(e.kind==='cleared'){present([{kind:'potion',id:0,tier:2}],[mid[0],80]);pour('energy',March.BOSS_ENERGY,[mid[0],90],$('energy'),Relics.paint('crystal'),8)}
  }
  if(list.length)paint();

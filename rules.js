@@ -1,7 +1,9 @@
 // 远征规则：体力生产、合成解锁、订单出战、金币建设。不依赖浏览器，可单独测试。
 (root=>{
 'use strict';
-const W=7,H=7,SIZE=W*H,CAP=50,REGEN=15,BOSS_ENERGY=6,COST=2;
+const W=7,H=7,SIZE=W*H,CAP=60,REGEN=15,BOSS_ENERGY=6,COST=2;
+// 第一条战线低于 AID_AT 就送 AID，保证不断粮；开辟第二条战线时补到至少 SECOND，从这里开始才会真正用完
+const AID_AT=10,AID=20,SECOND=30;
 // 反扑：停手或离开 IDLE 秒后开始，每 PUSH 秒丢一步阵地；守住 HOLD 张防守订单即可夺回
 const IDLE=30,PUSH=3,HOLD=3,MAIN=4;
 const MAX={unit:5,part:2,shop:3,potion:3};
@@ -107,7 +109,9 @@ class Game{
    this.energy-=COST;this.taps++;
    const tier=this._rand()<CHANCE[p.tier]?2:1;
    this.cells[to]=this._piece('unit',p.id,tier);
-   this._emit('make',{from:i,to,tier});return 'ok'
+   this._emit('make',{from:i,to,tier});
+   if(!this.region&&this.energy<AID_AT){this.energy+=AID;this._emit('aid',{amount:AID})}
+   return 'ok'
   }
   return 'no'
  }
@@ -157,7 +161,7 @@ class Game{
   for(let i=0;i<this.slots;i++)if(!this.orders[i]){
    const elite=this.orders.some(o=>o?.kind==='elite');
    if(this.siege)this._put(i,elite?this._make(this._fresh(DEFEND.filter(n=>n.every(([t])=>this.troops.includes(t)))),'defend'):this._elite());
-   else if(!elite&&this.wins>=this.eliteAt){this.eliteAt=this.wins+8;this._put(i,this._elite())}
+   else if(!elite&&this.region>0&&this.wins>=this.eliteAt){this.eliteAt=this.wins+8;this._put(i,this._elite())}
    else this._put(i,this._make(this.scriptAt<r.script.length?r.script[this.scriptAt++]:this._fresh(r.pool),'normal'))
   }
   if(this.mainOpen&&!this.orders[MAIN])this._put(MAIN,this._make(r.boss,'main'))
@@ -197,7 +201,7 @@ class Game{
  _relieve(elite){
   const old=this.stash;this.siege=this.stash=null;this._emit('relieved',{elite,step:this.step});
   for(let i=0;i<this.slots;i++){
-   if(this.orders[i]?.kind==='elite')continue;
+   if(this.orders[i]?.kind==='elite'&&!old[i])continue;
    this.orders[i]=null;if(old[i])this._put(i,old[i])
   }
  }
@@ -221,6 +225,7 @@ class Game{
   if(p.troop!==undefined)this.troops.push(p.troop);
   this._emit('built',{project:p,gift:p.gift.length});
   if(p.open){
+   if(p.open===1&&this.energy<SECOND){const n=SECOND-this.energy;this.energy=SECOND;this._emit('aid',{amount:n})}
    if(this.siege)this._relieve(false);
    this.region=p.open;this.step=0;this.scriptAt=0;
    // 新战线立刻出现新兵种订单，优先换掉一张还没凑齐的旧订单
@@ -236,5 +241,5 @@ class Game{
   while(this.regen>=REGEN&&this.energy<CAP){this.regen-=REGEN;this.energy++}
  }
 }
-root.March={COST,IDLE,PUSH,HOLD,MAIN,BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
+root.March={AID,AID_AT,SECOND,COST,IDLE,PUSH,HOLD,MAIN,BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
 })(globalThis);

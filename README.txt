@@ -2,7 +2,7 @@
 双击 outputs/Starvale-Orders.html 即玩，进度自动存在浏览器里。
 
 rules.js    棋盘、体力、订单、战线、建设。调数值只改这里：MAP 初始棋盘，REGIONS 战线与订单，PROJECTS 金币建设
-            魔晶：CAP 上限与开局量，COST 每次产兵消耗，REGEN 几秒恢复 1 点，POTION 药水，BOSS_ENERGY 攻塔奖励
+            魔晶：CAP 上限与开局量，COST 每次产兵消耗，REGEN 几秒恢复 1 点，POTION 药水，BOSS_ENERGY 攻塔奖励，AID 第一关兜底补给，SECOND 进第二关时补到多少
             反扑节奏：IDLE 停手秒数，PUSH 每几秒退一步，HOLD 需守住几张；DEFEND 防守订单
 shops.js    五座工坊的像素画
 theatre.js  战场纯演出与站位，不影响胜负
