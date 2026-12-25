@@ -11,6 +11,7 @@ const Relics=(()=>{
  function paint(kind,id=0,tier=1){
   const key=[kind,id,tier].join('-');
   if(cache.has(key))return cache.get(key);
+  if(kind==='factory'){const u=Shops(id,Math.min(3,tier));cache.set(key,u);return u}
   const c=document.createElement('canvas'),s=40;c.width=c.height=s;
   const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
   function save(){let url=c.toDataURL();cache.set(key,url);return url}
@@ -283,10 +284,7 @@ const Relics=(()=>{
    }
    if(tier>=3){crown(20,9);star(5,14,2);star(34,17,2)}
   }else if(kind==='unit'&&tier>=2){
-   // Board pieces grow into the actual deployed creature, with matching equipment.
-   const h=[0,0,26,30,33,34][tier];
-   if(tier>=3){ctx.fillStyle=tier>=4?'#ffad16':'#a980ff';ctx.fillRect(6,31,28,4);ctx.fillRect(10,34,20,2)}
-   FaeArt.fit(ctx,id,0,tier,19,19,h+5,h);
+   c.width=c.height=160;FaeArt.fit(ctx,id,0,tier,80,80,158,158);
    return save();
   }else if(kind==='unit'){
    // Unhatched level-one familiars.
@@ -352,6 +350,6 @@ const Relics=(()=>{
   }
   return save()
  }
- const img=(kind,id=0,tier=1,cl='')=>'<img class="'+cl+'" alt="" draggable="false" src="'+paint(kind,id,tier)+'">';
+ const img=(kind,id=0,tier=1,cl='')=>'<img class="'+cl+(kind==='factory'||kind==='unit'&&tier>1?' hd':'')+'" alt="" draggable="false" src="'+paint(kind,id,tier)+'">';
  return {paint,img,themes}
 })();
