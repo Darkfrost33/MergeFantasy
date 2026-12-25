@@ -1,6 +1,6 @@
-const $=id=>document.getElementById(id),I=Relics.img,{Game,REGIONS,PROJECTS,SIZE,CAP,REGEN,MAX,POTION,SELL}=March;
+const $=id=>document.getElementById(id),I=Relics.img,{Game,REGIONS,PROJECTS,SIZE,CAP,REGEN,COST,MAX,POTION,SELL}=March;
 const TROOP=['盾卫','弓手','祭司','刺客','幼龙'],SHOP=['盾卫工坊','弓手工坊','祭司工坊','刺客工坊','幼龙工坊'];
-const KEY='starvale-orders-2';
+const KEY='starvale-orders-3';
 const art=p=>p.kind==='shop'?['factory',p.id,p.tier]:p.kind==='potion'?['potion',0,p.tier]:[p.kind,p.id,p.tier];
 const pic=(p,c='')=>I(...art(p),c+' '+p.kind+'Art t'+p.tier+(p.kind==='unit'&&p.id===4?' wide':''));
 const nameOf=p=>p.kind==='unit'?p.tier+' 级'+TROOP[p.id]:p.kind==='shop'?p.tier+' 级'+SHOP[p.id]:p.kind==='potion'?p.tier+' 级魔晶药水':SHOP[p.id]+(p.tier===1?'木料':'屋架');
@@ -40,7 +40,7 @@ function paint(force){
   const el=ui.tiles[i],p=g.cells[i],key=p?[p.uid,p.lock].join('-'):'';
   if(force||el.dataset.key!==key){
    el.dataset.key=key;
-   el.innerHTML=!p?'':p.lock===2?'':pic(p)+(p.lock?I('vine',0,1,'vine'):'')+(p.lock?'':p.kind==='shop'?'<span class="bolt">'+I('crystal')+'1</span>':'')+
+   el.innerHTML=!p?'':p.lock===2?'':pic(p)+(p.lock?I('vine',0,1,'vine'):'')+(p.lock?'':p.kind==='shop'?'<span class="bolt">'+I('crystal')+COST+'</span>':'')+
     (p.kind==='part'?'':'<span class="tier" data-t="'+p.tier+'">'+p.tier+'</span>')+'<span class="ok">✓</span>';
    el.setAttribute('aria-label',!p?'空格':p.lock===2?'迷雾':(p.lock?'被困的':'')+nameOf(p))
   }
@@ -93,7 +93,7 @@ function hud(){
  const th=g.threat,al=g.siege?'敌军反扑　守住 '+g.siege.hold+' / '+March.HOLD:th!==null?'敌军正在集结　'+th+' 秒':'';
  if($('alarm').dataset.k!==al){$('alarm').dataset.k=al;$('alarm').textContent=al;$('alarm').className=g.siege?'on siege':al?'on':'';$('field').classList.toggle('danger',!!al)}
  put($('timer'),g.energy>=CAP?'':'+1 '+Math.ceil(REGEN-g.regen)+'s');
- $('energy').classList.toggle('low',g.energy<8);
+ $('energy').classList.toggle('low',g.energy<COST*4);
  const r=REGIONS[g.region],won=g.cleared>g.region,key=[g.region,g.step,won,!!g.siege].join();
  if($('front').dataset.k!==key){$('front').dataset.k=key;put($('region'),(g.region+1)+'. '+r.name);
   $('pips').innerHTML=Array.from({length:r.steps},(_,i)=>'<i'+(i<g.step?' class="on"':'')+'></i>').join('')+'<i class="flag'+(won?' on':g.step>=r.steps?' now':'')+'">⚑</i>'}
@@ -103,7 +103,7 @@ function info(){
  if(p&&p.lock<2){
   const top=p.kind==='part'?false:p.tier>=MAX[p.kind];
   const txt=p.lock?'被藤蔓困住。拖一个相同的上来合成，就能救出':
-   p.kind==='shop'?'点一下花 1 魔晶产兵'+(p.tier>1?'，'+Math.round(March.CHANCE[p.tier]*100)+'% 直接出 2 级':'')+(top?'':'。两座同级可合成'):
+   p.kind==='shop'?'点一下花 '+COST+' 魔晶产兵'+(p.tier>1?'，'+Math.round(March.CHANCE[p.tier]*100)+'% 直接出 2 级':'')+(top?'':'。两座同级可合成'):
    p.kind==='potion'?'喝下恢复 '+POTION[p.tier]+' 魔晶'+(top?'':'，合成后更划算'):
    p.kind==='part'?(p.tier===1?'两份木料合成屋架':'两座屋架合成一座'+SHOP[p.id]):
    top?'最高等级，留给关键一战':'两个相同的合成 '+(p.tier+1)+' 级';
@@ -117,9 +117,10 @@ function guide(){
  const n=g.orders.findIndex((o,i)=>g.ready(i));
  if(n>=0)return [['castle'],'小队集结完毕','点上方发光的订单，送他们上战场'];
  if(g.siege)return [['unit',0,3],'敌军反扑！先守住阵地','完成 '+(March.HOLD-g.siege.hold)+' 张防守订单，或交出精锐直接逆转'];
+ if(g.energy<COST&&!g.canBuild()&&!g.gifts.length)return [['crystal'],'魔晶用完了',g.cells.some(c=>c?.kind==='potion'&&!c.lock)?'喝掉棋盘上的药水，或等它慢慢恢复':'每 '+REGEN*COST+' 秒恢复一次产兵，稍后回来再战'];
  if(g.canBuild())return [g.project.icon,'金币够了','点下方「'+g.project.name+'」，'+g.project.text];
  if(g.gifts.length)return [['gift'],'有补给待领取','点左上角的木箱，放到棋盘上'];
- if(g.taps<2)return [['factory',0,1],'点一下盾卫工坊','每次花 1 魔晶，产出一个 1 级盾卫'];
+ if(g.taps<2)return [['factory',0,1],'点一下盾卫工坊','每次花 '+COST+' 魔晶，产出一个 1 级盾卫'];
  if(g.merges<2)return [['unit',0,2],'拖动两个相同的伙伴合成','凑齐上方订单要的等级'];
  if(g.merges<5)return [['vine'],'救出被困的伙伴','拖一个相同的到藤蔓上合成，还能驱散旁边的迷雾'];
  const part=g.cells.find(c=>c?.kind==='part'&&!c.lock);
@@ -254,7 +255,7 @@ function sheetBuild(){
  open('build','<h2>远征建设</h2>'+(p?'<div class="plan">'+I(...p.icon)+'<div><b>'+p.name+'</b><p>'+p.text+'</p><p class="gain">魔晶 +'+p.energy+(p.gift.length?'　补给 ×'+p.gift.length:'')+'</p></div></div><button class="btn wide '+(g.canBuild()?'green':'')+'" data-do="build" '+(g.canBuild()?'':'disabled')+'>'+
   (g.blocked?'先攻下'+REGIONS[p.clear-1].name+'的敌塔':g.canBuild()?'建造 '+I('coin')+p.cost:'还差 '+I('coin')+(p.cost-g.coins))+'</button>':'<p class="center">所有建设都已完成。</p>')+'<ul class="list">'+rows+'</ul>')
 }
-function sheetEnergy(){open('energy','<h2>魔晶</h2><div class="hero">'+I('crystal')+'<b id="sheetEnergy">'+g.energy+' / '+CAP+'</b></div><p>工坊每产一个兵花 1 魔晶。低于 '+CAP+' 时，每 '+REGEN+' 秒恢复 1 点。建设、攻下敌塔和喝药水也能补充。</p><button class="btn wide" data-do="fill">补 50 魔晶（仅供测试）</button>')}
+function sheetEnergy(){open('energy','<h2>魔晶</h2><div class="hero">'+I('crystal')+'<b id="sheetEnergy">'+g.energy+' / '+CAP+'</b></div><p>工坊每产一个兵花 '+COST+' 魔晶。低于 '+CAP+' 时，每 '+REGEN+' 秒恢复 1 点。建设、攻下敌塔和喝药水也能补充。</p><button class="btn wide" data-do="fill">补 50 魔晶（仅供测试）</button>')}
 function sheetMenu(){const m=Math.floor(ui.played/60);open('menu','<h2>怎么玩</h2><ol><li>点工坊产兵，相同的两个拖到一起合成。</li><li>在迷雾旁合成可驱散迷雾；拖相同的到藤蔓上可救出伙伴。</li><li>订单凑齐后点一下出战，推进战线，赚金币。</li><li>金币用来建设，开辟新战线和新兵种。</li><li>4 份木料合出 1 座工坊，两座同级工坊还能再合。</li><li>停手或离开 30 秒，敌军会反扑。完成 3 张防守订单夺回阵地，或交出 5 级精锐直接逆转。</li></ol><p class="stat">本局 '+m+' 分钟　点击 '+g.taps+'　合成 '+g.merges+'　出战 '+g.wins+'</p><button class="btn wide green" data-do="close">继续</button><button class="btn wide brown" data-do="again">重新开始</button>')}
 function sheetWin(){open('win','<h2>赤焰王城已攻破</h2><div class="hero">'+I('castle')+'</div><p class="center">第一章远征完成。用时 '+Math.max(1,Math.round(ui.played/60))+' 分钟，出战 '+g.wins+' 次，合成 '+g.merges+' 次。</p><button class="btn wide green" data-do="close">继续迎战</button><button class="btn wide brown" data-do="again">重新开始</button>')}
 $('scrim').addEventListener('click',e=>{

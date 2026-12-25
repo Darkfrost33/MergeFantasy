@@ -1,11 +1,11 @@
 // 远征规则：体力生产、合成解锁、订单出战、金币建设。不依赖浏览器，可单独测试。
 (root=>{
 'use strict';
-const W=7,H=7,SIZE=W*H,CAP=100,REGEN=15,BOSS_ENERGY=20;
+const W=7,H=7,SIZE=W*H,CAP=50,REGEN=15,BOSS_ENERGY=6,COST=2;
 // 反扑：停手或离开 IDLE 秒后开始，每 PUSH 秒丢一步阵地；守住 HOLD 张防守订单即可夺回
 const IDLE=30,PUSH=3,HOLD=3,MAIN=4;
 const MAX={unit:5,part:2,shop:3,potion:3};
-const POTION=[0,5,12,28],CHANCE=[0,0,.3,.55],SELL=[0,0,1,2,5,12];
+const POTION=[0,3,8,20],CHANCE=[0,0,.3,.55],SELL=[0,0,1,2,5,12];
 // 锁：0 可用，1 被藤蔓困住（拖同款上去救出），2 迷雾（在旁边合成一次驱散）
 // 字母：S盾 B弓 H祭 K刺 F龙，小写为该工坊的零件，p为药水，W为起始工坊
 const MAP=[
@@ -32,14 +32,14 @@ const REGIONS=[
 const part=(id,tier=1)=>({kind:'part',id,tier}),pot=t=>({kind:'potion',id:0,tier:t});
 // clear：需先攻克第几条战线；open：建成后开辟的战线；troop：解锁兵种
 const PROJECTS=[
- {name:'搭建前线营地',icon:['castle',0,1],cost:20,clear:0,slot:4,energy:10,gift:[],text:'多接一张战线订单'},
- {name:'修复箭塔',icon:['tower',0,1],cost:30,clear:0,tower:1,energy:10,gift:[part(S),part(S),pot(1)],text:'前线立起箭塔，送盾卫工坊零件'},
- {name:'弓手营地',icon:['factory',B,1],cost:45,clear:1,open:1,troop:B,energy:15,gift:[part(B),part(B),part(B),part(B)],text:'开辟碎石古道，开始招募弓手'},
- {name:'扩建盾卫营',icon:['factory',S,2],cost:65,clear:1,energy:10,gift:[part(S,2),pot(1)],text:'送盾卫工坊零件，可合成 2 级工坊'},
- {name:'祭司圣所',icon:['factory',P,1],cost:90,clear:2,open:2,troop:P,energy:15,gift:[part(P,2),part(P),part(P)],text:'开辟圣泉高地，开始招募祭司'},
- {name:'前线瞭望台',icon:['tower',0,1],cost:105,clear:2,energy:10,gift:[part(B,2),part(B),pot(2)],text:'送弓手工坊零件和魔晶药水'},
- {name:'影刃据点',icon:['factory',K,1],cost:135,clear:3,open:3,troop:K,energy:15,gift:[part(K,2),part(K),part(K)],text:'开辟暗影隘口，开始招募刺客'},
- {name:'幼龙巢穴',icon:['factory',D,1],cost:180,clear:4,open:4,troop:D,energy:15,gift:[part(D,2),part(D),part(D)],text:'开辟赤焰王城，开始驯养幼龙'}
+ {name:'搭建前线营地',icon:['castle',0,1],cost:20,clear:0,slot:4,energy:4,gift:[],text:'多接一张战线订单'},
+ {name:'修复箭塔',icon:['tower',0,1],cost:30,clear:0,tower:1,energy:4,gift:[part(S),part(S),pot(1)],text:'前线立起箭塔，送盾卫工坊零件'},
+ {name:'弓手营地',icon:['factory',B,1],cost:45,clear:1,open:1,troop:B,energy:4,gift:[part(B),part(B),part(B),part(B)],text:'开辟碎石古道，开始招募弓手'},
+ {name:'扩建盾卫营',icon:['factory',S,2],cost:65,clear:1,energy:4,gift:[part(S,2),pot(1)],text:'送盾卫工坊零件，可合成 2 级工坊'},
+ {name:'祭司圣所',icon:['factory',P,1],cost:90,clear:2,open:2,troop:P,energy:4,gift:[part(P,2),part(P),part(P)],text:'开辟圣泉高地，开始招募祭司'},
+ {name:'前线瞭望台',icon:['tower',0,1],cost:105,clear:2,energy:4,gift:[part(B,2),part(B),pot(2)],text:'送弓手工坊零件和魔晶药水'},
+ {name:'影刃据点',icon:['factory',K,1],cost:135,clear:3,open:3,troop:K,energy:4,gift:[part(K,2),part(K),part(K)],text:'开辟暗影隘口，开始招募刺客'},
+ {name:'幼龙巢穴',icon:['factory',D,1],cost:180,clear:4,open:4,troop:D,energy:4,gift:[part(D,2),part(D),part(D)],text:'开辟赤焰王城，开始驯养幼龙'}
 ];
 // 防守订单：量小、要得急，按已解锁兵种挑
 const DEFEND=[[[S,2]],[[S,1],[S,1]],[[S,2],[S,1]],[[S,3]],[[B,2],[S,1]],[[S,2],[B,1]],[[P,2]],[[S,2],[P,1]],[[K,2]],[[S,2],[K,1]],[[D,2]],[[D,1],[S,2]]];
@@ -102,9 +102,9 @@ class Game{
   const p=this.cells[i];
   if(!p||p.lock)return 'no';
   if(p.kind==='shop'){
-   if(this.energy<1)return 'energy';
+   if(this.energy<COST)return 'energy';
    const to=this._spot(i);if(to<0)return 'full';
-   this.energy--;this.taps++;
+   this.energy-=COST;this.taps++;
    const tier=this._rand()<CHANCE[p.tier]?2:1;
    this.cells[to]=this._piece('unit',p.id,tier);
    this._emit('make',{from:i,to,tier});return 'ok'
@@ -236,5 +236,5 @@ class Game{
   while(this.regen>=REGEN&&this.energy<CAP){this.regen-=REGEN;this.energy++}
  }
 }
-root.March={IDLE,PUSH,HOLD,MAIN,BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
+root.March={COST,IDLE,PUSH,HOLD,MAIN,BOSS_ENERGY,Game,REGIONS,PROJECTS,W,H,SIZE,CAP,REGEN,MAX,POTION,CHANCE,SELL,worth};
 })(globalThis);
