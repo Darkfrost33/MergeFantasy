@@ -232,13 +232,13 @@ const idx=e=>{const r=$('grid').getBoundingClientRect(),x=Math.floor((e.clientX-
 $('grid').addEventListener('pointerdown',e=>{if(ui.drag||e.button>0)return;const i=idx(e);if(i<0)return;e.preventDefault();$('grid').setPointerCapture(e.pointerId);ui.idle=0;clearHint();ui.drag={id:e.pointerId,from:i,x:e.clientX,y:e.clientY,moved:false,over:-1}});
 $('grid').addEventListener('pointermove',e=>{
  const d=ui.drag;if(!d||d.id!==e.pointerId)return;
- if(!d.moved){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7||!g.movable(d.from))return;d.moved=true;ui.sel=d.from;$('ghost').innerHTML=pic(g.cells[d.from]);$('ghost').hidden=false;paint();let any=false;
-  for(let i=0;i<SIZE;i++){const m=g.canMerge(d.from,i);any||=m;ui.tiles[i].classList.toggle('mate',m)}$('grid').classList.toggle('aim',any)}
+ if(!d.moved){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7||!g.movable(d.from))return;d.moved=true;ui.sel=d.from;$('ghost').innerHTML=pic(g.cells[d.from]);$('ghost').hidden=false;paint();
+  for(let i=0;i<SIZE;i++){ui.tiles[i].classList.toggle('mate',g.canMerge(d.from,i))}}
  const r=$('game').getBoundingClientRect();$('ghost').style.left=e.clientX-r.x+'px';$('ghost').style.top=e.clientY-r.y+'px';
  const o=idx(e);if(o!==d.over){ui.tiles[d.over]?.classList.remove('drop');d.over=o;if(o>=0&&g.canDrop(d.from,o))ui.tiles[o].classList.add('drop');$('ghost').classList.toggle('hot',o>=0&&g.canMerge(d.from,o))}
 });
 function release(e,cancel){
- const d=ui.drag;if(!d||d.id!==e.pointerId)return;ui.drag=null;$('ghost').hidden=true;$('ghost').classList.remove('hot');$('grid').classList.remove('aim');ui.tiles.forEach(t=>t.classList.remove('mate','drop'));
+ const d=ui.drag;if(!d||d.id!==e.pointerId)return;ui.drag=null;$('ghost').hidden=true;$('ghost').classList.remove('hot');ui.tiles.forEach(t=>t.classList.remove('mate','drop'));
  if(cancel){paint();return}
  if(!d.moved){if(idx(e)===d.from)tap(d.from);return}
  const to=idx(e);if(to>=0&&to!==d.from){if(g.move(d.from,to))ui.sel=to;else if(g.cells[to]?.lock)shake(ui.tiles[to])}
