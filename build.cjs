@@ -1,0 +1,8 @@
+const fs=require('node:fs'),path=require('node:path');
+const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8').replace(/^\uFEFF/,'');
+const js=['art','items','valley','rules','theatre','stage','play'].map(f=>read(f+'.js')).join('\n;\n');
+new Function(js);
+const html=read('index.html').replace('/* SCRIPT */',()=>js).replace('/* STYLE */',()=>read('style.css'));
+const out=path.join(__dirname,'../../outputs');
+const file=path.join(fs.existsSync(out)?out:__dirname,'Starvale-Orders.html');
+fs.writeFileSync(file,html);console.log(file,Buffer.byteLength(html));

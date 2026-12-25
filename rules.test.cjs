@@ -1,0 +1,11 @@
+const test=require('node:test'),a=require('node:assert');require('./rules.js');const {Game,PROJECTS,SIZE}=March;
+const P=(g,kind,id,tier,lock=0)=>g._piece(kind,id,tier,lock);
+test('开局只有一座工坊，九格可用',()=>{const g=new Game();a.equal(g.cells.length,SIZE);a.equal(g.cells.filter(c=>c?.kind==='shop').length,1);a.equal(g.free(),8)});
+test('产兵花 1 魔晶；体力空或棋盘满不扣',()=>{const g=new Game();a.equal(g.tap(24),'ok');a.equal(g.energy,99);g.energy=0;a.equal(g.tap(24),'energy');g.energy=5;while(g.free())g.cells[g.cells.indexOf(null)]=P(g,'unit',0,1);a.equal(g.tap(24),'full');a.equal(g.energy,5)});
+test('救出被困伙伴并驱散相邻迷雾',()=>{const g=new Game(),w=g.cells.findIndex(c=>c?.lock===1&&c.kind==='unit'&&c.id===0&&c.tier===1);g.cells[16]=P(g,'unit',0,1);a.ok(!g.movable(w));a.ok(g.move(16,w));a.equal(g.cells[w].tier,2);a.equal(g.cells[w].lock,0);a.ok(g.near(w).every(i=>g.cells[i]?.lock!==2))});
+test('不能合进迷雾，也不能换走被困棋子',()=>{const g=new Game();g.cells[16]=P(g,'unit',3,1);a.ok(!g.move(16,0));a.ok(!g.move(16,9))});
+test('四份木料合成工坊，满级不再合',()=>{const g=new Game();for(const i of [16,17,18,23])g.cells[i]=P(g,'part',1,1);g.move(16,17);g.move(18,23);g.move(17,23);a.deepEqual([g.cells[23].kind,g.cells[23].id,g.cells[23].tier],['shop',1,1]);g.cells[16]=P(g,'unit',0,5);g.cells[17]=P(g,'unit',0,5);a.ok(!g.canMerge(16,17))});
+test('订单等级必须吻合，被困的不算，交付只扣所需',()=>{const g=new Game();a.ok(!g.ready(0));g.cells[16]=P(g,'unit',0,3);a.ok(!g.ready(0));g.cells[17]=P(g,'unit',0,2);a.ok(g.deliver(0));a.equal(g.cells[17],null);a.equal(g.cells[16].tier,3);a.ok(g.coins>0&&g.step===1&&g.orders[0])});
+test('未攻克敌塔不能开新战线',()=>{const g=new Game();g.coins=9999;a.ok(g.build()&&g.build());a.ok(g.blocked&&!g.build());g.cleared=1;a.ok(g.build());a.equal(g.region,1);a.ok(g.orders.some(o=>o.needs.some(([t])=>t===1)))});
+test('每个兵种的建设都送够一座工坊的零件',()=>{for(const p of PROJECTS)if(p.troop!==undefined)a.ok(p.gift.filter(x=>x.id===p.troop&&x.kind==='part').reduce((n,x)=>n+x.tier,0)>=4)});
+test('恢复不超上限，存档可还原',()=>{const g=new Game();g.energy=98;g.tick(1000);a.equal(g.energy,100);const h=Game.load(JSON.parse(JSON.stringify(g.save())));h.tap(24);g.tap(24);a.deepEqual(h.save(),g.save())});

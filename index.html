@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c3733"><title>合成前线 · 远征订单</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<canvas id="outside"></canvas>
+<main id="game">
+ <section id="field" aria-label="战场演出">
+  <canvas id="scene"></canvas><div id="fade"></div>
+  <div id="hud">
+   <button id="energy" class="pill" aria-label="魔晶体力"><i data-img="crystal"></i><b id="energyText"></b><small id="timer"></small></button>
+   <div id="purse" class="pill"><i data-img="coin"></i><b id="coins"></b></div>
+   <div id="front"><b id="region"></b><span id="pips"></span></div>
+   <button id="menu" aria-label="说明与设置"><i data-img="pause"></i></button>
+  </div>
+  <div id="message" role="status"></div>
+ </section>
+ <section id="orders" aria-label="战线订单"></section>
+ <section id="tray"><div id="grid" role="grid" aria-label="七乘七合成棋盘"></div></section>
+ <section id="info"></section>
+ <section id="dock">
+  <button id="gifts" class="btn brown" aria-label="领取补给"><i data-img="gift"></i><b id="giftCount"></b></button>
+  <button id="build" class="btn"><i id="buildIcon"></i><div><b id="buildName"></b><span id="buildBar"><u></u><em id="buildCost"></em></span></div></button>
+ </section>
+ <div id="sparks"></div><div id="ghost" hidden></div>
+ <div id="scrim" hidden><section id="dialog" role="dialog" aria-modal="true"></section></div>
+</main>
+<script>
+'use strict';
+/* SCRIPT */
+</script>
+</body>
+</html>
